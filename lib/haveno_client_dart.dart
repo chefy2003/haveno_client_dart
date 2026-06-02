@@ -17,6 +17,7 @@ class HavenoClient {
   late generated.AccountClient account;
   late generated.PriceClient price;
   late generated.DisputesClient disputes;
+  late generated.PaymentAccountsClient paymentAccounts;
 
   /// Инициализиране на клиента и вдигане на единния gRPC тунел.
   HavenoClient({this.host = 'localhost', this.port = 9092}) {
@@ -34,6 +35,7 @@ class HavenoClient {
     account = generated.AccountClient(_channel);
     price = generated.PriceClient(_channel);
     disputes = generated.DisputesClient(_channel);
+    paymentAccounts = generated.PaymentAccountsClient(_channel);
   }
 
   /// 🎯 МЕТОД 1: Вземане на баланса на Monero портфейлите през WalletsClient
@@ -42,7 +44,7 @@ class HavenoClient {
       final request = GetBalancesRequest();
       return await wallets.getBalances(request);
     } catch (e) {
-      throw Exception('Haveno Dart API [getBalances] Error: \$e');
+      throw Exception('Haveno Dart API [getBalances] Error: $e');
     }
   }
 
@@ -52,7 +54,7 @@ class HavenoClient {
       final request = GetVersionRequest();
       return await version.getVersion(request);
     } catch (e) {
-      throw Exception('Haveno Dart API [getVersion] Error: \$e');
+      throw Exception('Haveno Dart API [getVersion] Error: $e');
     }
   }
 
