@@ -1,30 +1,37 @@
 # haveno_client_dart
 
-Production-hardened Dart gRPC SDK for the **Haveno** P2P Monero exchange daemon.
+Dart gRPC client for the Haveno daemon, ported from [haveno-ts](https://github.com/haveno-dex/haveno-ts).
 
-## Features
+It wraps all 15 gRPC services (81 RPCs) behind a single shared `ClientChannel` and adds password metadata auth, per-call timeouts, bounded retries for idempotent reads, typed exceptions, and the `HavenoUtils` / `TaskLooper` helpers from `haveno-ts`.
 
-- **Full API coverage:** all **15 gRPC services (81 RPCs)** wired over a single shared `ClientChannel`:
-  - `systemApi` (`GetVersion`, `Help`, `GetTradeStatistics`, `ShutdownServer`)
-  - `accountApi` (10 RPCs, incl. `backupAccount` stream)
-  - `walletsApi` (15 RPCs)
-  - `offersApi` (9 RPCs)
-  - `tradesApi` (9 RPCs)
-  - `paymentAccountsApi` (9 RPCs)
-  - `priceApi` (3 RPCs)
-  - `disputesApi` (5 RPCs)
-  - `disputeAgentsApi` (2 RPCs)
-  - `notificationsApi` (2 RPCs, incl. `registerNotificationListener` stream)
-  - `xmrConnectionsApi` (9 RPCs)
-  - `xmrNodeApi` (4 RPCs)
-- **Built-in auth:** automatic `password` gRPC metadata via `PasswordAuthInterceptor` on both unary and streaming calls.
-- **Transport security:** optional TLS / custom `ChannelCredentials`.
-- **Resilience:** default per-call timeouts, safe exponential-backoff retries on transient errors (`UNAVAILABLE`, `DEADLINE_EXCEEDED`, `RESOURCE_EXHAUSTED`) for idempotent read calls only, and idempotent `disconnect()` / `terminate()`.
-- **Typed errors:** `HavenoException` hierarchy mapped cleanly from `GrpcError` status codes (`HavenoAuthException`, `HavenoNotFoundException`, `HavenoUnavailableException`, `HavenoTimeoutException`, `HavenoDisposedException`, etc.).
-- **Clean exports:** protobuf requests, replies, and enums are re-exported directly from `package:haveno_client_dart/haveno_client_dart.dart`.
-- **Backward compatible:** all raw generated gRPC stubs (`version`, `wallets`, `offers`, `trades`, `account`, `price`, `disputes`, `paymentAccounts`, plus the previously missing 7 stubs) remain accessible with auth attached.
+## What's included
 
-## Quick Start
+Services exposed on `HavenoClient`:
+
+- `systemApi` — `getVersion`, `getMethodHelp`, `getTradeStatistics`, `stop`
+- `accountApi` — account init, open/close, backup stream (10 RPCs)
+- `walletsApi` — balance, addresses, send/sweep, seed (15 RPCs)
+- `offersApi` — list, inspect, create, edit, take, cancel offers (9 RPCs)
+- `tradesApi` — trade state, confirm sent/received, chat (9 RPCs)
+- `paymentAccountsApi` — payment methods, forms, account CRUD (9 RPCs)
+- `priceApi` — market prices (3 RPCs)
+- `disputesApi` — disputes and dispute chat (5 RPCs)
+- `disputeAgentsApi` — dispute agent registration (2 RPCs)
+- `notificationsApi` — notification stream listener (2 RPCs)
+- `xmrConnectionsApi` — Monero node connections and auto-switch (9 RPCs)
+- `xmrNodeApi` — local `monerod` status and settings (4 RPCs)
+
+The raw generated gRPC stubs (`version`, `wallets`, `offers`, `trades`, `account`, `price`, `disputes`, `paymentAccounts`, and the other 7) are also exposed directly with the same auth interceptor attached.
+
+Other details:
+
+- Auth is handled automatically via `PasswordAuthInterceptor` (adds the `password` metadata header to both unary and streaming calls).
+- Non-loopback plaintext connections fail closed with `ArgumentError` unless you pass `useTls: true`, custom `ChannelCredentials`, or `allowInsecureRemote: true`.
+- Retries only run on transient gRPC errors (`UNAVAILABLE`, `DEADLINE_EXCEEDED`, `RESOURCE_EXHAUSTED`) and only for idempotent read calls, with a capped backoff (`maxRetryDelay`, default `10s`).
+- `GrpcError` codes are mapped to typed subclasses of `HavenoException` (`HavenoAuthException`, `HavenoNotFoundException`, `HavenoUnavailableException`, `HavenoTimeoutException`, `HavenoDisposedException`, etc.).
+- Protobuf requests, replies, and enums are re-exported from the top-level library, so you don't need extra internal imports.
+
+## Usage
 
 ```dart
 import 'package:haveno_client_dart/haveno_client_dart.dart';
@@ -41,15 +48,15 @@ Future<void> main() async {
 
   try {
     final version = await client.getVersion();
-    print('Haveno daemon version: ${version.version}');
+    print('Haveno version: ${version.version}');
 
     final balances = await client.getBalances();
-    print('Balance info: $balances');
+    print('Balances: $balances');
 
     final methods = await client.paymentAccountsApi.getPaymentMethods();
     print('Payment methods: ${methods.paymentMethods.map((m) => m.id).toList()}');
   } on HavenoAuthException catch (e) {
-    print('Authentication failed: $e');
+    print('Auth failed: $e');
   } on HavenoUnavailableException catch (e) {
     print('Daemon unreachable: $e');
   } on HavenoException catch (e) {
@@ -60,7 +67,7 @@ Future<void> main() async {
 }
 ```
 
-## Streaming Notifications
+Listening to daemon notifications:
 
 ```dart
 final stream = client.notificationsApi.registerNotificationListener(
@@ -72,13 +79,24 @@ await for (final event in stream) {
 }
 ```
 
-## Development & Tests
+## Running tests
 
 ```bash
 dart pub get
 dart format --output=none --set-exit-if-changed lib test
 dart analyze --fatal-infos
-dart test test/haveno_client_dart_test.dart
+dart test test/haveno_client_dart_test.dart test/utils_test.dart
 ```
 
-Integration tests against a live Haveno daemon live in `test/integration_test.dart`.
+For testing against a running daemon, use:
+
+```bash
+dart test -r expanded test/integration_test.dart
+dart run example/live_daemon_probe.dart
+```
+
+## Verification docs
+
+- [LIVE_INTEGRATION_REPORT.md](LIVE_INTEGRATION_REPORT.md) — results against a real Haveno v1.14.0 daemon on both `XMR_LOCAL` and live `XMR_STAGENET` over Tor
+- [SECURITY_AUDIT.md](SECURITY_AUDIT.md) — findings from the security review and the fixes in `286b73d`
+- [DART_SDK_DOCUMENTATION.md](DART_SDK_DOCUMENTATION.md) — architecture and API notes

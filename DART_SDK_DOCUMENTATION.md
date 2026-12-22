@@ -1,71 +1,56 @@
-# Haveno Dart SDK - Technical Documentation
-## Port of the Haveno API Library from TypeScript to Dart
+# Haveno Dart SDK Notes
 
-This document outlines the technical architecture, implementation details, and usage of the Haveno Dart SDK, a high-performance gRPC client for the Haveno decentralized exchange.
+Architecture and API overview for `haveno_client_dart`, a Dart port of `haveno-ts` for the Haveno gRPC API.
 
----
+## Layout
 
-## 1. Overview
-The Haveno Dart SDK is a 1:1 functional port of the `haveno-ts` library. It enables Dart and Flutter applications to interact seamlessly with a Haveno daemon, providing full control over wallets, offers, trades, and payment accounts.
+- `HavenoClient` (`lib/src/client.dart`) owns the shared `ClientChannel`, attaches `PasswordAuthInterceptor`, and exposes typed wrappers for all 15 gRPC services (81 RPCs) alongside the raw generated stubs.
+- `HavenoClientConfig` (`lib/src/config.dart`) handles host/port validation, TLS defaults (fail-closed for non-loopback hosts), timeouts, and retry limits.
+- `HavenoCallExecutor` (`lib/src/call_executor.dart`) applies per-call deadlines, retries idempotent read calls with capped exponential backoff, and maps `GrpcError` into `HavenoException` subclasses.
+- `PasswordAuthInterceptor` (`lib/src/interceptors.dart`) injects the `password` metadata header on unary and streaming calls without overwriting a caller-supplied header (case-insensitive).
+- `HavenoUtils` (`lib/src/utils/haveno_utils.dart`) ports exact `BigInt` XMR <-> atomic conversions, math helpers, and payment form helpers from `haveno-ts`.
+- `TaskLooper` (`lib/src/utils/task_looper.dart`) ports the polling loop utility from `haveno-ts`.
+- `lib/src/generated/` contains the protobuf and gRPC code generated from Haveno's `.proto` files.
 
-## 2. Technical Architecture
-The SDK is built on a modular gRPC architecture, mirroring the service structure of the Haveno daemon.
+## Main service wrappers
 
-### Core Components
-*   **HavenoClient:** The primary entry point. It manages the lifecycle of the gRPC `ClientChannel` and provides access to specialized sub-clients.
-*   **Service Sub-Clients:**
-    *   `wallets`: Handles Monero wallet creation, synchronization, and balance inquiries.
-    *   `offers`: Manages the creation, removal, and browsing of P2P offers.
-    *   `trades`: Controls the trade lifecycle, from taking an offer to final escrow release.
-    *   `paymentAccounts`: Dynamically retrieves and manages P2P payment account forms (supports all 50+ methods from PR #2030).
-    *   `account`: Manages daemon-level user account initialization.
+- `systemApi` — version, help text, trade stats, shutdown
+- `accountApi` — init, open/close, password, account backup stream
+- `walletsApi` — balances, addresses, subaddresses, send/sweep, seed (non-retryable)
+- `offersApi` — browse, inspect, create, edit, take, cancel offers
+- `tradesApi` — trade details, confirmations, trade chat
+- `paymentAccountsApi` — payment methods (including dynamic forms for PR #2030 methods like PIX, Bizum, Western Union), account CRUD
+- `priceApi` — market prices
+- `disputesApi` / `disputeAgentsApi` — disputes, dispute chat, agent registration
+- `notificationsApi` — notification stream listener
+- `xmrConnectionsApi` / `xmrNodeApi` — Monero node connections, auto-switch, local `monerod` control
 
-## 3. Implementation Highlights
-
-### Modern Dart Standards
-*   **Compatibility:** Optimized for Dart SDK `^3.12.0` and Flutter.
-*   **Dependencies:** Uses `grpc: ^5.1.0` and `protobuf: ^6.0.0` to ensure compatibility with modern binary serialization standards.
-
-### Type Safety & Validation
-*   Leverages Dart's strong type system for handling complex gRPC responses.
-*   Includes automated integration tests (`test/integration_test.dart`) to verify connection stability and API response integrity.
-
-### Authentication
-Implemented a robust authentication layer using gRPC metadata. The SDK automatically attaches the required API password to every request via `CallOptions`, ensuring secure communication with the daemon.
-
-## 4. Quick Start Example
+## Minimal example
 
 ```dart
 import 'package:haveno_client_dart/haveno_client_dart.dart';
-import 'package:grpc/grpc.dart';
 
-void main() async {
-  // 1. Initialize the client
-  final client = HavenoClient(host: 'localhost', port: 9998);
-  
-  // 2. Define authentication options
-  final options = CallOptions(metadata: {'password': 'your_api_password'});
+Future<void> main() async {
+  final client = HavenoClient(
+    host: '127.0.0.1',
+    port: 9998,
+    apiPassword: 'your_api_password',
+  );
 
   try {
-    // 3. Check daemon version
-    final version = await client.version.getVersion(GetVersionRequest(), options: options);
+    final version = await client.systemApi.getVersion();
     print('Connected to Haveno v${version.version}');
 
-    // 4. Retrieve supported payment methods
-    final methods = await client.paymentAccounts.getPaymentMethods(GetPaymentMethodsRequest(), options: options);
+    final methods = await client.paymentAccountsApi.getPaymentMethods();
     print('Supported methods: ${methods.paymentMethods.length}');
   } finally {
-    // 5. Clean up
     await client.disconnect();
   }
 }
 ```
 
-## 5. Bounty Requirements Fulfillment
-*   **TS to Dart Port:** Accomplished with complete functional parity.
-*   **PR #2030 Support:** Fully integrated. The SDK can dynamically generate forms for all new P2P methods (Pix, Nequi, Bizum, etc.) by querying the daemon's `getPaymentAccountForm` endpoint.
+## Verification status
 
----
-
-**Prepared by:** DeliriumXS
-**Project:** Haveno Dart API SDK Port
+- Unit tests (`test/haveno_client_dart_test.dart`, `test/utils_test.dart`): `17/17` passed.
+- Integration tests against real `haveno-daemon v1.14.0` on live `XMR_STAGENET` over Tor: `4/4` passed (`test/integration_test.dart`) and `18/18` checks passed (`example/live_daemon_probe.dart`).
+- Details are in [LIVE_INTEGRATION_REPORT.md](LIVE_INTEGRATION_REPORT.md) and [SECURITY_AUDIT.md](SECURITY_AUDIT.md).
