@@ -107,11 +107,17 @@ class _MockWalletsService extends generated.WalletsServiceBase {
     GetXmrPrimaryAddressRequest request,
   ) async => throw GrpcError.unimplemented();
 
+  int seedAttempts = 0;
+
   @override
   Future<GetXmrSeedReply> getXmrSeed(
     ServiceCall call,
     GetXmrSeedRequest request,
-  ) async => throw GrpcError.unimplemented();
+  ) async {
+    _verifyAuth(call);
+    seedAttempts++;
+    throw GrpcError.unavailable('Do not auto-retry seed retrieval');
+  }
 
   @override
   Future<GetXmrTxsReply> getXmrTxs(
@@ -296,14 +302,51 @@ class _MockNotificationsService extends generated.NotificationsServiceBase {
 void main() {
   group('HavenoClientConfig & Exceptions', () {
     test('defaults and TLS credentials selection', () {
-      const cfg = HavenoClientConfig();
+      final cfg = HavenoClientConfig();
       expect(cfg.host, 'localhost');
       expect(cfg.port, 9092);
       expect(cfg.useTls, isFalse);
       expect(cfg.effectiveCredentials.isSecure, isFalse);
 
-      const tlsCfg = HavenoClientConfig(useTls: true);
+      final tlsCfg = HavenoClientConfig(
+        host: 'haveno.example.com',
+        useTls: true,
+      );
       expect(tlsCfg.effectiveCredentials.isSecure, isTrue);
+    });
+
+    test('security guards reject insecure remote hosts and invalid config', () {
+      expect(
+        () => HavenoClientConfig(host: 'haveno.example.com'),
+        throwsArgumentError,
+      );
+      expect(
+        () => HavenoClientConfig(
+          host: 'haveno.example.com',
+          allowInsecureRemote: true,
+        ),
+        returnsNormally,
+      );
+      expect(() => HavenoClientConfig(host: '127.0.0.1'), returnsNormally);
+      expect(() => HavenoClientConfig(host: '::1'), returnsNormally);
+      expect(() => HavenoClientConfig(port: 0), throwsRangeError);
+      expect(() => HavenoClientConfig(port: 70000), throwsRangeError);
+      expect(() => HavenoClientConfig(maxRetries: -1), throwsRangeError);
+      expect(() => HavenoClientConfig(maxRetries: 99), throwsRangeError);
+      expect(
+        () => HavenoClientConfig(defaultTimeout: Duration.zero),
+        throwsArgumentError,
+      );
+    });
+
+    test('redacts apiPassword in toString()', () {
+      const secret = 'super-secret-token-xyz';
+      final cfg = HavenoClientConfig(apiPassword: secret);
+      final interceptor = PasswordAuthInterceptor(secret);
+      expect(cfg.toString(), isNot(contains(secret)));
+      expect(interceptor.toString(), isNot(contains(secret)));
+      expect(cfg.toString(), contains('hasApiPassword: true'));
+      expect(interceptor.toString(), contains('hasPassword: true'));
     });
 
     test('maps GrpcError status codes to typed HavenoException subtypes', () {
@@ -346,19 +389,21 @@ void main() {
     late Server server;
     late int port;
     late _MockGetVersionService versionSvc;
+    late _MockWalletsService walletsSvc;
     late _MockOffersService offersSvc;
     late _MockNotificationsService notifSvc;
     late HavenoClient client;
 
     setUp(() async {
       versionSvc = _MockGetVersionService();
+      walletsSvc = _MockWalletsService();
       offersSvc = _MockOffersService();
       notifSvc = _MockNotificationsService();
 
       server = Server.create(
         services: [
           versionSvc,
-          _MockWalletsService(),
+          walletsSvc,
           _MockAccountService(),
           offersSvc,
           notifSvc,
@@ -435,12 +480,18 @@ void main() {
       expect(versionSvc.attempts, 2);
     });
 
-    test('does not retry non-idempotent write RPCs', () async {
+    test('does not retry non-idempotent write RPCs or getXmrSeed', () async {
       await expectLater(
         client.offersApi.postOffer(PostOfferRequest()),
         throwsA(isA<HavenoUnavailableException>()),
       );
       expect(offersSvc.postAttempts, 1);
+
+      await expectLater(
+        client.walletsApi.getXmrSeed(),
+        throwsA(isA<HavenoUnavailableException>()),
+      );
+      expect(walletsSvc.seedAttempts, 1);
     });
 
     test('maps NOT_FOUND to HavenoNotFoundException', () async {

@@ -64,10 +64,12 @@ class HavenoClient {
     int port = 9092,
     String? apiPassword,
     bool useTls = false,
+    bool allowInsecureRemote = false,
     ChannelCredentials? credentials,
     Duration defaultTimeout = const Duration(seconds: 30),
     int maxRetries = 2,
     Duration retryBaseDelay = const Duration(milliseconds: 200),
+    Duration maxRetryDelay = const Duration(seconds: 10),
     List<ClientInterceptor> interceptors = const [],
   }) {
     return HavenoClient.fromConfig(
@@ -76,10 +78,12 @@ class HavenoClient {
         port: port,
         apiPassword: apiPassword,
         useTls: useTls,
+        allowInsecureRemote: allowInsecureRemote,
         credentials: credentials,
         defaultTimeout: defaultTimeout,
         maxRetries: maxRetries,
         retryBaseDelay: retryBaseDelay,
+        maxRetryDelay: maxRetryDelay,
         interceptors: interceptors,
       ),
     );

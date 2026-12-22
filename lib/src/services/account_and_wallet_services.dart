@@ -117,7 +117,7 @@ class WalletsService {
     'getXmrSeed',
     (o) => _client.getXmrSeed(GetXmrSeedRequest(), options: o),
     options: options,
-    retryable: true,
+    retryable: false,
   );
 
   Future<GetXmrPrimaryAddressReply> getXmrPrimaryAddress({

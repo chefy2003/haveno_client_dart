@@ -11,7 +11,10 @@ class PasswordAuthInterceptor extends ClientInterceptor {
   CallOptions _withPassword(CallOptions options) {
     final pwd = password;
     if (pwd == null || pwd.isEmpty) return options;
-    if (options.metadata.containsKey('password')) return options;
+    final alreadySet = options.metadata.keys.any(
+      (k) => k.toLowerCase() == 'password',
+    );
+    if (alreadySet) return options;
     return options.mergedWith(CallOptions(metadata: {'password': pwd}));
   }
 
@@ -33,5 +36,11 @@ class PasswordAuthInterceptor extends ClientInterceptor {
     ClientStreamingInvoker<Q, R> invoker,
   ) {
     return invoker(method, requests, _withPassword(options));
+  }
+
+  @override
+  String toString() {
+    final hasPassword = password != null && password!.isNotEmpty;
+    return 'PasswordAuthInterceptor(hasPassword: $hasPassword)';
   }
 }

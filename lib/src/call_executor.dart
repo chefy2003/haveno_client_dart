@@ -41,7 +41,11 @@ class HavenoCallExecutor {
         final canRetry = retryable && mapped.isTransient && attempt < attempts;
         if (!canRetry) throw mapped;
         final factor = math.pow(2, attempt - 1).toInt();
-        await Future<void>.delayed(config.retryBaseDelay * factor);
+        final computed = config.retryBaseDelay * factor;
+        final delay = computed > config.maxRetryDelay
+            ? config.maxRetryDelay
+            : computed;
+        await Future<void>.delayed(delay);
         _ensureNotDisposed(operation);
       }
     }
