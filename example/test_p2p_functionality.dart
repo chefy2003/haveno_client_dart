@@ -1,5 +1,4 @@
 import 'package:haveno_client_dart/haveno_client_dart.dart';
-import 'package:haveno_client_dart/src/generated/grpc.pb.dart';
 import 'package:grpc/grpc.dart';
 
 void main() async {

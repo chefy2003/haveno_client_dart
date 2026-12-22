@@ -1,0 +1,19 @@
+name: Dart CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+      - run: dart pub get
+      - run: dart format --output=none --set-exit-if-changed lib/haveno_client_dart.dart lib/src/config.dart lib/src/exceptions.dart lib/src/interceptors.dart lib/src/call_executor.dart lib/src/haveno_client.dart lib/src/services test/haveno_client_dart_test.dart
+      - run: dart analyze --fatal-infos
+      - run: dart test test/haveno_client_dart_test.dart

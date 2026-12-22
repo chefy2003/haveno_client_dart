@@ -1,15 +1,17 @@
 name: haveno_client_dart
-description: A starting point for Dart libraries or applications.
-version: 1.0.0
-# repository: https://github.com/my_org/my_repo
+description: >-
+  Production-hardened Dart gRPC SDK for the Haveno P2P daemon with full
+  coverage of all 15 services (81 RPCs), password authentication interceptor,
+  optional TLS, retries, timeouts, and typed exceptions.
+version: 1.1.0
+repository: https://github.com/chefy2003/haveno_client_dart
 
 environment:
   sdk: ^3.12.0
 
-# Add regular dependencies here.
 dependencies:
-  meta: ^1.11.0
   grpc: ^5.1.0
+  meta: ^1.11.0
   protobuf: ^6.0.0
 
 dev_dependencies:
