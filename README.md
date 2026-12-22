@@ -31,6 +31,20 @@ Other details:
 - `GrpcError` codes are mapped to typed subclasses of `HavenoException` (`HavenoAuthException`, `HavenoNotFoundException`, `HavenoUnavailableException`, `HavenoTimeoutException`, `HavenoDisposedException`, etc.).
 - Protobuf requests, replies, and enums are re-exported from the top-level library, so you don't need extra internal imports.
 
+## Install
+
+Add the repo as a git dependency in `pubspec.yaml`:
+
+```yaml
+dependencies:
+  haveno_client_dart:
+    git:
+      url: https://github.com/chefy2003/haveno_client_dart.git
+      ref: main
+```
+
+Then run `dart pub get`.
+
 ## Usage
 
 ```dart
