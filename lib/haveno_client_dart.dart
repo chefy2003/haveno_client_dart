@@ -10,6 +10,8 @@ export 'src/services/account_and_wallet_services.dart';
 export 'src/services/market_services.dart';
 export 'src/services/system_services.dart';
 export 'src/services/xmr_services.dart';
+export 'src/utils/haveno_utils.dart';
+export 'src/utils/task_looper.dart';
 
 // Export generated protobuf request/reply models and enums so consumers do not
 // need to reach into `src/generated/`.
